@@ -1,6 +1,6 @@
 import { defineAgent } from "eve";
 export default defineAgent({
-  model: "anthropic/claude-sonnet-4.6",
+  model: "mistral/mistral-5-nano",
   // modelContextWindowTokens: 1000000,
   // modelOptions: {
   //   providerOptions: {
