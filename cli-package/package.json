@@ -4,7 +4,7 @@
   "description": "A terminal client for turning GitHub repositories into LinkedIn post drafts with a remote Eve agent.",
   "type": "module",
   "bin": {
-    "linkedin-repo-storyteller-cli": "./cli.js"
+    "linkedin-repo-storyteller-cli": "cli.js"
   },
   "files": [
     "cli.js",
@@ -19,7 +19,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Vorpalv2/Linkedin-Agent.git",
+    "url": "git+https://github.com/Vorpalv2/Linkedin-Agent.git",
     "directory": "cli-package"
   },
   "homepage": "https://github.com/Vorpalv2/Linkedin-Agent#readme",
