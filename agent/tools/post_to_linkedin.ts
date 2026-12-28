@@ -8,22 +8,22 @@ export default defineTool({
     postContent: z
       .string()
       .describe(
-        "The final, optimized markdown text content for the LinkedIn post.",
+        "The final, optimized text content for the LinkedIn post.",
       ),
   }),
+  label: {
+    start: () => "Publish post to LinkedIn",
+  },
   async execute({ postContent }) {
     try {
-      console.log("Preparing LinkedIn post text...");
-
       const accessToken = process.env.LINKEDIN_ACCESS_TOKEN;
       if (!accessToken) {
         return {
+          success: false,
           status: "MISSING_KEY",
           message: "LINKEDIN_ACCESS_TOKEN environment variable is missing.",
         };
       }
-
-      console.log("Fetching LinkedIn Profile ID...");
 
       // 1. Get the authenticated user's profile ID (Person URN)
       const profileResponse = await fetch(
@@ -42,13 +42,18 @@ export default defineTool({
         };
       }
 
-      const profileData = await profileResponse.json();
-      // OpenID returns sub field which corresponds to the person ID
-      const personUrn = `urn:li:person:${profileData.sub}`;
+      const profileData = (await profileResponse.json()) as {
+        sub?: string;
+        name?: string;
+      };
+      if (!profileData.sub) {
+        return {
+          success: false,
+          error: "LinkedIn /v2/userinfo response did not include a 'sub' field.",
+        };
+      }
 
-      console.log(
-        `Authenticated as ${profileData.name} (${personUrn}). Publishing post...`,
-      );
+      const personUrn = `urn:li:person:${profileData.sub}`;
 
       // 2. Publish to LinkedIn Posts API (/rest/posts)
       const postPayload = {
@@ -88,12 +93,13 @@ export default defineTool({
       return {
         success: true,
         message: "Post successfully published to your LinkedIn feed!",
-        postId: postId,
+        postId,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
       return {
-        success: "false",
-        error: `LinkedIn Broadcast Pipeline Exception: ${error.message}`,
+        success: false,
+        error: `LinkedIn Broadcast Pipeline Exception: ${message}`,
       };
     }
   },

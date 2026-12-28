@@ -1,5 +1,8 @@
+---
 name: stack-badges
 description: Generate shields.io tech-stack badges from a summarized project text file. Use whenever a summarized .txt file of a GitHub repo (produced after ingesting README.md and package.json) needs to be turned into a set of Markdown badges representing the project's technology stack — frameworks, languages, runtimes, databases, and major libraries. Trigger this tool whenever the user asks to "generate badges", "add stack badges", "create tech stack shields", or hands off a project summary file and asks what the stack looks like in badge form. Output is always a Markdown file containing one badge per detected technology, using the correct name, version, logo, and brand color.
+---
+
 Eve framework tool runtime; requires outbound access to https://img.shields.io
 
 # Stack Badges

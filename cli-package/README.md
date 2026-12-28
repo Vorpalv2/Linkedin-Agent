@@ -28,7 +28,7 @@ The CLI connects to `https://linkedin-agent-ivory.vercel.app` by default. Set `L
 LINKEDIN_AGENT_URL=https://your-agent.vercel.app npx linkedin-repo-storyteller-cli
 ```
 
-The URL must point to an Eve deployment configured for this CLI and with `EVE_GATEWAY_KEY_ENCRYPTION_SECRET` set. The CLI asks for your Vercel AI Gateway API key every time it runs, masks the input, and does not save it on your computer. The key is sent to the deployment over HTTPS and encrypted before it is stored in Eve session auth metadata. Model usage is billed to the Gateway account associated with the key.
+The URL must point to an Eve deployment configured for this CLI and with `EVE_GATEWAY_KEY_ENCRYPTION_SECRET` set. On first run, the CLI prompts for your Vercel AI Gateway API key (masked) and saves it locally in `~/.config/linkedin-repo-storyteller/config.json` (permissions `0600`, or `%APPDATA%\linkedin-repo-storyteller\config.json` on Windows) so you don't have to paste it again. You can also supply `AI_GATEWAY_API_KEY` / `EVE_GATEWAY_KEY` via environment variables, replace the saved key with `--reset-key`, or remove it with `--logout`. Model usage is billed to the Gateway account associated with the key.
 
 To analyze the default branch, enter the repository URL. To analyze a specific branch, enter the GitHub branch URL. Branch names containing slashes are supported:
 
