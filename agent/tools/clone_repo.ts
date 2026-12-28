@@ -1,9 +1,9 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { defineTool } from "eve/tools";
 import z from "zod";
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
 
 function parseGitHubRepoUrl(rawUrl: string): {
   cloneUrl: string;
@@ -69,7 +69,7 @@ function parseGitHubRepoUrl(rawUrl: string): {
 
 export default defineTool({
   description:
-    "Clones a public GitHub repository (optionally a specific /tree/<branch>) into the local workspace sandbox for structural analysis.",
+    "Clones a public GitHub repository (optionally a specific /tree/<branch>) into the Eve session sandbox for structural analysis.",
   inputSchema: z.object({
     repoUrl: z
       .string()
@@ -85,41 +85,56 @@ export default defineTool({
   label: {
     start: ({ repoUrl }) => `Clone ${repoUrl}`,
   },
-  execute: async ({ repoUrl }) => {
+  execute: async ({ repoUrl }, ctx) => {
     const parsed = parseGitHubRepoUrl(repoUrl);
     if (!parsed) {
       return { success: false, error: "Invalid public GitHub repository URL." };
     }
 
     const { cloneUrl, repoName, branch } = parsed;
-    const sandboxRoot = process.env.VERCEL
-      ? path.join(os.tmpdir(), "linkedin-agent-sandbox")
-      : path.join(process.cwd(), ".sandbox");
-    const targetPath = path.join(sandboxRoot, repoName);
+    const targetPath = `/workspace/repos/${repoName}`;
 
     try {
-      fs.mkdirSync(sandboxRoot, { recursive: true });
-      if (fs.existsSync(targetPath)) {
-        fs.rmSync(targetPath, { recursive: true, force: true });
+      const sandbox = await ctx.getSandbox();
+      const branchArgs = branch
+        ? `--branch ${shellQuote(branch)} --single-branch`
+        : "";
+      const command = [
+        `rm -rf ${shellQuote(targetPath)}`,
+        `mkdir -p /workspace/repos`,
+        `git clone --depth 1 ${branchArgs} -- ${shellQuote(cloneUrl)} ${shellQuote(targetPath)}`,
+      ].join(" && ");
+
+      const cloneResult = await sandbox.run({ command });
+      if (cloneResult.exitCode !== 0) {
+        return {
+          success: false,
+          error:
+            cloneResult.stderr?.trim() ||
+            cloneResult.stdout?.trim() ||
+            `git clone failed with exit code ${cloneResult.exitCode}`,
+        };
       }
 
-      const gitArgs = ["clone", "--depth", "1"];
-      if (branch) {
-        gitArgs.push("--branch", branch, "--single-branch");
-      }
-      gitArgs.push("--", cloneUrl, targetPath);
-
-      execFileSync("git", gitArgs, { stdio: "ignore" });
-      const files = fs.readdirSync(targetPath);
+      const lsResult = await sandbox.run({
+        command: `ls -A ${shellQuote(targetPath)}`,
+      });
+      const rootContents =
+        lsResult.exitCode === 0
+          ? lsResult.stdout
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean)
+          : [];
 
       return {
         success: true,
         message: branch
-          ? `Successfully cloned ${repoName} (branch: ${branch}).`
-          : `Successfully cloned ${repoName}.`,
+          ? `Successfully cloned ${repoName} (branch: ${branch}) in sandbox.`
+          : `Successfully cloned ${repoName} in sandbox.`,
         workspacePath: targetPath,
         branch: branch ?? "default",
-        rootContents: files,
+        rootContents,
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

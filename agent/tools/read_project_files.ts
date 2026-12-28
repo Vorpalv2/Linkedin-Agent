@@ -1,11 +1,14 @@
+import path from "node:path";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import * as fs from "node:fs";
-import * as path from "node:path";
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
 
 export default defineTool({
   description:
-    "Reads the text contents of a project file (or lists directory entries if a directory path is given) within the cloned sandbox.",
+    "Reads the text contents of a project file (or lists directory entries if a directory path is given) inside the cloned repository in the Eve sandbox.",
   inputSchema: z.object({
     workspacePath: z
       .string()
@@ -19,19 +22,13 @@ export default defineTool({
   label: {
     start: ({ fileName }) => `Read ${fileName}`,
   },
-  execute: async ({
-    workspacePath,
-    fileName,
-  }: {
-    workspacePath: string;
-    fileName: string;
-  }) => {
-    const resolvedWorkspace = path.resolve(workspacePath);
-    const resolvedFile = path.resolve(resolvedWorkspace, fileName);
+  execute: async ({ workspacePath, fileName }, ctx) => {
+    const resolvedWorkspace = path.posix.resolve(workspacePath);
+    const resolvedFile = path.posix.resolve(resolvedWorkspace, fileName);
 
     if (
       resolvedFile !== resolvedWorkspace &&
-      !resolvedFile.startsWith(resolvedWorkspace + path.sep)
+      !resolvedFile.startsWith(resolvedWorkspace + "/")
     ) {
       return {
         success: false,
@@ -40,13 +37,27 @@ export default defineTool({
     }
 
     try {
-      if (!fs.existsSync(resolvedFile)) {
+      const sandbox = await ctx.getSandbox();
+      const checkResult = await sandbox.run({
+        command: `if [ -d ${shellQuote(resolvedFile)} ]; then echo DIR; elif [ -f ${shellQuote(resolvedFile)} ]; then echo FILE; else echo MISSING; fi`,
+      });
+      const kind = checkResult.stdout.trim();
+
+      if (kind === "MISSING") {
         return { success: false, error: `File not found at ${fileName}` };
       }
 
-      const stat = fs.statSync(resolvedFile);
-      if (stat.isDirectory()) {
-        const entries = fs.readdirSync(resolvedFile);
+      if (kind === "DIR") {
+        const lsResult = await sandbox.run({
+          command: `ls -A ${shellQuote(resolvedFile)}`,
+        });
+        const entries =
+          lsResult.exitCode === 0
+            ? lsResult.stdout
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean)
+            : [];
         return {
           success: true,
           isDirectory: true,
@@ -54,7 +65,10 @@ export default defineTool({
         };
       }
 
-      const content = fs.readFileSync(resolvedFile, "utf-8");
+      const content = await sandbox.readTextFile({ path: resolvedFile });
+      if (content === null) {
+        return { success: false, error: `File not found at ${fileName}` };
+      }
       return {
         success: true,
         content: content.slice(0, 15000),
