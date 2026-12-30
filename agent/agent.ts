@@ -1,6 +1,11 @@
 import { defineAgent, defineDynamic } from "eve";
 
-const DEFAULT_MODEL = "mistral/mistral-5-nano";
+const DEFAULT_MODEL = "google/gemini-2.5-flash";
+const FALLBACK_MODELS = [
+  "openai/gpt-5-mini",
+  "anthropic/claude-haiku-4.5",
+  "mistral/mistral-5-nano",
+];
 const MODEL_ID_PATTERN = /^[a-z0-9-]+\/[a-z0-9._-]+$/i;
 
 function extractRequestedModel(messages: readonly unknown[]): string | null {
@@ -55,8 +60,18 @@ export default defineAgent({
   model: defineDynamic({
     events: {
       "turn.started": (_event, ctx) => {
-        const requested = extractRequestedModel(ctx.messages);
-        return requested ?? DEFAULT_MODEL;
+        const primary = extractRequestedModel(ctx.messages) ?? DEFAULT_MODEL;
+        const fallbacks = FALLBACK_MODELS.filter((m) => m !== primary);
+        return {
+          model: primary,
+          modelOptions: {
+            providerOptions: {
+              gateway: {
+                models: fallbacks,
+              },
+            },
+          },
+        };
       },
     },
   }),
